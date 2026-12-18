@@ -603,7 +603,9 @@ class Multimode_GIS_processingAlgorithm(QgsProcessingAlgorithm):
                 <li><b>Champ ID commun de la couche 1 :</b> Champ utilisé pour la jointure avec la couche 2.</li>
                 <li><b>Champ ID commun de la couche 2 :</b> Champ utilisé pour la jointure avec la couche 1.</li>
                 <li><b>Date et heure :</b> Paramètre permettant de spécifier la date et l'heure pour le calcul des trajets.</li>
-                <li><b>Type d'heure :</b> Spécifie si l'heure fournie correspond à une heure de départ ou d'arrivée.</li>
+                <li><b>Type d'heure :</b> Spécifie si l'heure fournie correspond à une heure de départ ou d'arrivée.
+                    Limites des modes intermodaux en « Heure d'arrivée » : <b>Vélo + TC</b> peut arriver quelques minutes après l'heure indiquée ;
+                    <b>Voiture + TC</b> est toujours calculé en heure de départ (limite de l'API HERE avec parking relais).</li>
                 <li><b>Modes de transport :</b> Sélectionnez les modes de transport à inclure dans les calculs.</li>
                 <li><b>Distance max à pied (pedestrian[maxDistance]):</b> 
                     <p>La distance maximale que l'utilisateur peut parcourir à pied, spécifiée en mètres, à chaque arrêts.</p>

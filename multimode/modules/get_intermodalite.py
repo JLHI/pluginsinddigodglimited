@@ -1,5 +1,9 @@
 import requests
 def tpVoitTC(s_olng, s_olat, s_dlng, s_dlat,type_heure,formatted_datetime, keyhere,feedback):
+    # Le parking relais (via=place:parkingLot) applique la stratégie diverseChoices,
+    # que l'API refuse avec arrivalTime ("Arrive by not supported by diverse choices").
+    if type_heure == "&arrivalTime=":
+        feedback.pushWarning("Voiture + TC : l'heure d'arrivée n'est pas gérée par l'API HERE avec parking relais. L'heure saisie est utilisée comme heure de départ.")
     try:
         url =   f'https://intermodal.router.hereapi.com/v8/routes?destination={s_dlat},{s_dlng}&origin={s_olat},{s_olng}&departureTime={formatted_datetime}&taxi[enable]=&rented[enable]&via=place:parkingLot;strategy=diverseChoices&vehicle[enable]=routeHead&vehicle[modes]=car&transit[enable]=routeTail&return=travelSummary&apiKey={keyhere}'
         # Envoyer une requête GET
@@ -31,7 +35,7 @@ def tpVoitTC(s_olng, s_olat, s_dlng, s_dlat,type_heure,formatted_datetime, keyhe
         return 9999
 def tpVeloTC(s_olng, s_olat, s_dlng, s_dlat,type_heure,formatted_datetime, keyhere,feedback):
     try:
-        url =   f'https://intermodal.router.hereapi.com/v8/routes?destination={s_dlat},{s_dlng}&origin={s_olat},{s_olng}&departureTime={formatted_datetime}&taxi[enable]=&rented[enable]&vehicle[modes]=bicycle&vehicle[enable]=routeTail,routeHead&transit[enable]=routeHead,routeTail,entireRoute&return=travelSummary&apiKey={keyhere}'
+        url =   f'https://intermodal.router.hereapi.com/v8/routes?destination={s_dlat},{s_dlng}&origin={s_olat},{s_olng}{type_heure}{formatted_datetime}&taxi[enable]=&rented[enable]&vehicle[modes]=bicycle&vehicle[enable]=routeTail,routeHead&transit[enable]=routeHead,routeTail,entireRoute&return=travelSummary&apiKey={keyhere}'
         # Envoyer une requête GET
         response = requests.get(url)
         # Convertir la réponse en JSON
