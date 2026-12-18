@@ -312,6 +312,8 @@ class Multimode_GIS_processingAlgorithm(QgsProcessingAlgorithm):
             QgsField("tc_corr", QVariant.String),
             QgsField("tc_voit_tp", QVariant.Int),
             QgsField("tc_velo_tp", QVariant.Int),
+            QgsField("tc_voit_corr", QVariant.String),
+            QgsField("tc_velo_corr", QVariant.String),
         ]
 
         for new_field in new_fields:
@@ -405,6 +407,8 @@ class Multimode_GIS_processingAlgorithm(QgsProcessingAlgorithm):
             correspondences = None
             voiture_tc_time = None
             velo_tc_time = None
+            voiture_tc_corr = None
+            velo_tc_corr = None
             
             # Calculs selon les options sélectionnées
             if "Piéton" in selected_values:
@@ -440,7 +444,7 @@ class Multimode_GIS_processingAlgorithm(QgsProcessingAlgorithm):
                 feedback.pushInfo(f"Temps TC : {total_duration} minutes, départ : {start_time}, arrivée : {end_time}")
             
             if "Voiture + TC" in selected_values:
-                voiture_tc_time = tpVoitTC(
+                voiture_tc_time, voiture_tc_corr = tpVoitTC(
                     s_olng, s_olat, s_dlng, s_dlat,type_heure,formatted_datetime, Herekey,feedback
                 )
                 compte_requete = compte_requete+ 1
@@ -448,7 +452,7 @@ class Multimode_GIS_processingAlgorithm(QgsProcessingAlgorithm):
                 feedback.pushInfo(f"Temps Voiture + TC : {voiture_tc_time} minutes")
 
             if "Vélo + TC" in selected_values:
-                velo_tc_time = tpVeloTC(
+                velo_tc_time, velo_tc_corr = tpVeloTC(
                     s_olng, s_olat, s_dlng, s_dlat,type_heure,formatted_datetime, Herekey,feedback
                 )
                 compte_requete = compte_requete+ 1
@@ -470,6 +474,8 @@ class Multimode_GIS_processingAlgorithm(QgsProcessingAlgorithm):
                 safe_string(correspondences),
                 sanitize_value(voiture_tc_time, 0),
                 sanitize_value(velo_tc_time, 0),
+                safe_string(voiture_tc_corr),
+                safe_string(velo_tc_corr),
 
             ]
 
@@ -592,8 +598,8 @@ class Multimode_GIS_processingAlgorithm(QgsProcessingAlgorithm):
                     <li><b>Vélo :</b> Calcul des temps pour les vélos traditionnels et VAE.</li>
                     <li><b>Voiture :</b> Calcul des temps de trajet en voiture, avec ou sans trafic.</li>
                     <li><b>Transport en commun :</b> Calcul détaillé incluant le temps total, les correspondances et les horaires.</li>
-                    <li><b>Voiture + TC :</b> Calcul du temps de trajet en voiture + TC.</li>
-                    <li><b>Vélo + TC :</b> Calcul du temps de trajet à vélo + TC.</li>
+                    <li><b>Voiture + TC :</b> Calcul du temps de trajet en voiture + TC et le détail des correspondances.</li>
+                    <li><b>Vélo + TC :</b> Calcul du temps de trajet à vélo + TC et le détail des correspondances.</li>
 
                 </ul>
                 <li>Générer une fiche de métadonnées contenant les informations sur les traitements effectués.</li>
