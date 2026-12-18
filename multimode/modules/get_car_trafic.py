@@ -24,12 +24,6 @@ def tpcartrafichere(s_olng, s_olat, s_dlng, s_dlat,formatted_datetime,type_heure
         CarTime = round(CarTime / 60, 2)
         # Retourner les durées trouvées
         return CarTime
-    except requests.RequestException as e:
-        feedback.pushWarning(f"Erreur temps voiture avec trafic: {e} ")
-        return e
-    except ValueError as e:
-        feedback.pushWarning(f"Erreur temps voiture avec trafi: {e} ")
-        return e
     except Exception as e:
-        feedback.pushWarning(f"Erreur temps voiture avec trafi: {e} ")
-        return e
+        feedback.pushWarning(f"Erreur temps voiture avec trafic : {e}")
+        return 9999
