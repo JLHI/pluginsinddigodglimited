@@ -69,12 +69,6 @@ def tpgvelohere(s_olng, s_olat, s_dlng, s_dlat, keyvelohere,feedback):
         HereVAETime = round(HereBikeTime / 1.4, 2)
         # Retourner les durées trouvées
         return HereBikeTime,HereVAETime
-    except requests.RequestException as e:
-        feedback.pushWarning(f"Erreur temps vélo et vae: {e} ")
-        return e,e
-    except ValueError as e:
-        feedback.pushWarning(f"Erreur temps vélo et vae: {e} ")
-        return e,e
     except Exception as e:
-        feedback.pushWarning(f"Erreur temps vélo et vae: {e} ")
-        return e,e
+        feedback.pushWarning(f"Erreur temps vélo et VAE : {e}")
+        return 9999, 9999
