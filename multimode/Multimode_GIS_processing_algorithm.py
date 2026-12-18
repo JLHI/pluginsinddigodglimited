@@ -283,6 +283,7 @@ class Multimode_GIS_processingAlgorithm(QgsProcessingAlgorithm):
         generate_metadata = self.parameterAsEnum(parameters, 'GENERATE_METADATA', context)
         metadata_output = self.parameterAsString(parameters, 'METADATA_OUTPUT', context)
         compte_requete = 0
+        nb_ignorees = 0
 
         if not source1 or not source2:
             raise QgsProcessingException("Impossible de charger les couches d'entrée.")
@@ -353,45 +354,37 @@ class Multimode_GIS_processingAlgorithm(QgsProcessingAlgorithm):
         # Indexer les entités de la seconde source par le champ clé
         source2_features = {feat[s_id2]: feat for feat in source2.getFeatures()}
 
-    
+        # Transformations vers WGS84
+        crs_dest = QgsCoordinateReferenceSystem("EPSG:4326")
+        transform1 = QgsCoordinateTransform(source1.sourceCrs(), crs_dest, QgsProject.instance())
+        transform2 = QgsCoordinateTransform(source2.sourceCrs(), crs_dest, QgsProject.instance())
 
         for current, feature1 in enumerate(features1):
             # Stop the algorithm if cancel button has been clicked
             if feedback.isCanceled():
                 break
 
-            key1 = feature1[s_id1]  # Récupérer la clé de jointure pour la première source
-            feature2 = source2_features.get(key1)  # Trouver la correspondance dans la deuxième source
+            key1 = feature1[s_id1]
+            feature2 = source2_features.get(key1)
+            if feature2 is None:
+                feedback.pushWarning(f"Entité {feature1.id()} : aucune destination avec l'identifiant {key1}. Ignorée.")
+                nb_ignorees += 1
+                continue
 
-            if feature2:  # Si une correspondance existe
-                # Combiner les attributs des deux entités
-                combined_attributes = feature1.attributes()
-
-            # Récupère la géométrie
+            combined_attributes = feature1.attributes()
             geometry1 = feature1.geometry()
             geometry2 = feature2.geometry()
-            crs_src1 = source1.sourceCrs()  # Récupération du CRS de la couche 1 
-            crs_src2 = source2.sourceCrs()  # Récupération du CRS de la couche
 
-            crs_dest = QgsCoordinateReferenceSystem("EPSG:4326")  # Définition du CRS cible
-            transform1 = QgsCoordinateTransform(crs_src1, crs_dest, QgsProject.instance())  # Création de la transformation
-            transform2 = QgsCoordinateTransform(crs_src2, crs_dest, QgsProject.instance())  # Création de la transformation
-
-            # Vérifie si la géométrie est un point et extrait les coordonnées
-                # if geometry1 and geometry1.type() == QgsWkbTypes.PointGeometry:
-                #     point1 = geometry1.asPoint()
-                #     s_olng, s_olat = point1.x(), point1.y()
-                # if geometry2 and geometry2.type() == QgsWkbTypes.PointGeometry:
-                #     point2 = geometry2.asPoint()
-                #     s_dlng, s_dlat = point2.x(), point2.y()
-            if geometry1 and geometry1.type() == QgsWkbTypes.PointGeometry:
-                s_olng, s_olat = transform1.transform(geometry1.asPoint()).x(), transform1.transform(geometry1.asPoint()).y()
-
-            if geometry2 and geometry2.type() == QgsWkbTypes.PointGeometry:
-                s_dlng, s_dlat = transform2.transform(geometry2.asPoint()).x(), transform2.transform(geometry2.asPoint()).y()
-            else:
-                feedback.pushInfo(f"Feature {feature1.id()} ou {feature2.id()} n'a pas de géométrie valide. Ignoré.")
+            if not (geometry1 and not geometry1.isEmpty() and geometry1.type() == QgsWkbTypes.PointGeometry
+                    and geometry2 and not geometry2.isEmpty() and geometry2.type() == QgsWkbTypes.PointGeometry):
+                feedback.pushWarning(f"Entité {feature1.id()} (id {key1}) : géométrie d'origine ou de destination absente, vide ou non ponctuelle. Ignorée.")
+                nb_ignorees += 1
                 continue
+
+            p1 = transform1.transform(geometry1.centroid().asPoint())
+            p2 = transform2.transform(geometry2.centroid().asPoint())
+            s_olng, s_olat = p1.x(), p1.y()
+            s_dlng, s_dlat = p2.x(), p2.y()
 
             # Initialiser les valeurs des nouveaux champs
             marche = None
@@ -484,11 +477,14 @@ class Multimode_GIS_processingAlgorithm(QgsProcessingAlgorithm):
             # Mise à jour de la barre de progression
             feedback.setProgress(int(current * total))
 
+        if nb_ignorees:
+            feedback.pushWarning(f"{nb_ignorees} entité(s) ignorée(s) sur {len(features1)} : voir les avertissements ci-dessus.")
+
         try :
             if generate_metadata : 
                 if not metadata_output:
                     raise QgsProcessingException("Aucun dossier de sortie n'a été spécifié pour la fiche de métadonnées.")
-                self.get_metadata(metadata_output,selected_heure,formatted_datetime,source1,source2,tps_marche_max,selected_values,feedback,compte_requete,features1)
+                self.get_metadata(metadata_output,selected_heure,formatted_datetime,source1,source2,tps_marche_max,selected_values,feedback,compte_requete,features1,nb_ignorees)
                 feedback.pushInfo("Fiche éditée avec succès.")
 
         except Exception as e :
@@ -497,7 +493,7 @@ class Multimode_GIS_processingAlgorithm(QgsProcessingAlgorithm):
 
         return {self.OUTPUT: dest_id}
     
-    def get_metadata(self,metadata_output,selected_heure,formatted_datetime,source1,source2,tps_marche_max,selected_values,feedback,compte_requete,features1) : 
+    def get_metadata(self,metadata_output,selected_heure,formatted_datetime,source1,source2,tps_marche_max,selected_values,feedback,compte_requete,features1,nb_ignorees=0) : 
         import os, datetime
         current_datetime = datetime.datetime.now()
         metadata_content = []
@@ -529,7 +525,9 @@ class Multimode_GIS_processingAlgorithm(QgsProcessingAlgorithm):
         # Statistiques
         metadata_content.append("Statistiques")
         metadata_content.append("-" * 20)
-        metadata_content.append(f"Nombre total d'entités traitées : {len(features1)}")
+        metadata_content.append(f"Nombre d'entités en entrée : {len(features1)}")
+        metadata_content.append(f"Nombre d'entités traitées : {len(features1) - nb_ignorees}")
+        metadata_content.append(f"Nombre d'entités ignorées (destination absente ou géométrie invalide) : {nb_ignorees}")
         metadata_content.append(f"Nombre de requêtes API lancées : {compte_requete}")
         metadata_content.append("")
 
@@ -605,7 +603,9 @@ class Multimode_GIS_processingAlgorithm(QgsProcessingAlgorithm):
                 <li><b>Champ ID commun de la couche 1 :</b> Champ utilisé pour la jointure avec la couche 2.</li>
                 <li><b>Champ ID commun de la couche 2 :</b> Champ utilisé pour la jointure avec la couche 1.</li>
                 <li><b>Date et heure :</b> Paramètre permettant de spécifier la date et l'heure pour le calcul des trajets.</li>
-                <li><b>Type d'heure :</b> Spécifie si l'heure fournie correspond à une heure de départ ou d'arrivée.</li>
+                <li><b>Type d'heure :</b> Spécifie si l'heure fournie correspond à une heure de départ ou d'arrivée.
+                    Limites des modes intermodaux en « Heure d'arrivée » : <b>Vélo + TC</b> peut arriver quelques minutes après l'heure indiquée ;
+                    <b>Voiture + TC</b> est toujours calculé en heure de départ (limite de l'API HERE avec parking relais).</li>
                 <li><b>Modes de transport :</b> Sélectionnez les modes de transport à inclure dans les calculs.</li>
                 <li><b>Distance max à pied (pedestrian[maxDistance]):</b> 
                     <p>La distance maximale que l'utilisateur peut parcourir à pied, spécifiée en mètres, à chaque arrêts.</p>
